@@ -147,6 +147,7 @@ You can customize the global location with the `GITHUB_COPILOT_HOME` environment
 | `instructions/async.md` | Async/concurrency patterns |
 | `instructions/monorepo.md` | Monorepo workspace guidelines |
 | `instructions/cicd.md` | Basic CI/CD with GitHub Actions |
+| `instructions/token-efficiency.md` | Expanded model/context/response efficiency guide (companion to `rules/token-efficiency.md`) |
 
 ### Prompts
 
@@ -166,6 +167,7 @@ You can customize the global location with the `GITHUB_COPILOT_HOME` environment
 | `rules/typescript.md` | TypeScript-specific guidelines |
 | `rules/java.md` | Java-specific guidelines |
 | `rules/python.md` | Python-specific guidelines |
+| `rules/token-efficiency.md` | Model selection and context/response efficiency for Copilot Chat |
 
 ### Agents (Subagents)
 

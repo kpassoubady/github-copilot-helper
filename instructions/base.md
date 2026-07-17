@@ -42,3 +42,9 @@
 - Use present tense ("Add feature" not "Added feature")
 - Reference issue numbers when applicable
 - Keep commits atomic and focused
+
+## Efficiency
+
+- Use the fastest/lightest available chat model for reads, searches, and status checks; reserve premium/frontier models for architecture, security, and hard bugs
+- Attach only the files or context actually needed — avoid broad workspace scans when a targeted file reference will do
+- Match response depth to question depth — don't restate a diff or file Copilot just produced
