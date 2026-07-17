@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased] - Token & Model Efficiency
+
+### Added
+- `rules/token-efficiency.md` - Model selection and context/response efficiency guidance for Copilot Chat
+- `instructions/token-efficiency.md` - Expanded rationale and worked examples for the above
+
+### Updated
+- `instructions/base.md` - Added a short auto-applied "Efficiency" section so the core guidance loads without manual attachment
+- README.md - Updated contents tables with new files
+
 ## [1.2.0] - Global Installation Support
 
 ### Added
