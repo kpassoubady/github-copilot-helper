@@ -80,6 +80,11 @@ Bash scripts. Each hook comment must document:
 - The Copilot hook trigger (`PreToolUse` / `PostToolUse`)
 - The tool it intercepts (e.g. `git commit`, `Edit`)
 
+If you add a new hook that should run automatically, also update the `jq` command in
+`install.sh` (search for `github.copilot.advanced`) that wires hooks into a project's
+`.vscode/settings.json` — it currently hardcodes `lint-before-commit.sh`,
+`test-before-push.sh`, and `format-on-save.sh`. `install.ps1` has an equivalent block to keep in sync.
+
 ## Content Guidelines
 
 - Keep instructions concise — Copilot has context limits.
