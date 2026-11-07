@@ -189,6 +189,7 @@ Agent Skills provide Copilot with multi-step workflows.
 
 | File | What it does |
 |------|-------------|
+| `skills/create-pr/SKILL.md` | Commits changes, pushes a branch, and opens a pull request |
 | `skills/dev-workflow/SKILL.md` | TDD workflow state machine for feature development |
 | `skills/increase-coverage/SKILL.md` | Analyzes coverage and generates targeted test files |
 | `skills/perf-audit/SKILL.md` | Performs a parallel repository-wide performance audit |
