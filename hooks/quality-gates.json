@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "bash \".github/hooks/scripts/session-context.sh\"",
+        "cwd": ".",
+        "timeoutSec": 5
+      }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "bash|powershell",
+        "bash": "bash \".github/hooks/scripts/lint-before-commit.sh\"",
+        "cwd": ".",
+        "timeoutSec": 30
+      },
+      {
+        "type": "command",
+        "matcher": "bash|powershell",
+        "bash": "bash \".github/hooks/scripts/test-before-push.sh\"",
+        "cwd": ".",
+        "timeoutSec": 300
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "matcher": "edit|create",
+        "bash": "bash \".github/hooks/scripts/format-on-save.sh\"",
+        "cwd": ".",
+        "timeoutSec": 15
+      }
+    ]
+  }
+}
