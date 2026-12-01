@@ -12,7 +12,7 @@ Use this skill when the user asks to install `github-copilot-helper` into the cu
 - Helper repo path: `/Users/kangs/code/github/github-copilot-helper`
 - Target repo path: current working repository (`$PWD`)
 - Optional modules list: `instructions,prompts,rules,agents,skills,hooks,templates`
-- Optional flags: dry run (`-d` / `-DryRun`), force overwrite (`-f` / `-Force`)
+- Optional flags: dry run (`-d` / `-DryRun`), force overwrite (`-f` / `-Force`), also write `AGENTS.md` (`-a` / `-AgentsMd`)
 
 ## Procedure
 
@@ -101,8 +101,9 @@ Set-Location "C:\path\to\github-copilot-helper"
 ## Verification Checklist
 
 - Target repo contains `.github/copilot-instructions.md`
-- Target repo contains `.github/copilot/`
-- If hooks were installed, verify `.vscode/settings.json` hook wiring exists
+- Target repo contains `.github/instructions/`, `.github/prompts/*.prompt.md`, `.github/agents/*.agent.md`, and `.github/skills/<name>/SKILL.md` (for the modules installed)
+- If hooks were installed, verify `.github/hooks/quality-gates.json` and `.github/hooks/scripts/*.sh` exist
+- If the installer printed a legacy note (`.github/copilot/*` or a `github.copilot.advanced` block in `.vscode/settings.json`), tell the user to remove those leftovers manually
 - Confirm no unexpected overwrite happened (unless force was requested)
 
 ## Completion Criteria

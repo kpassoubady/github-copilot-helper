@@ -1,3 +1,7 @@
+---
+description: "TypeScript coding guidelines. Use when writing or reviewing TypeScript."
+applyTo: "**/*.ts,**/*.tsx,**/*.mts,**/*.cts"
+---
 # TypeScript Guidelines
 
 ## Types

@@ -2,7 +2,9 @@
 name: documenter
 description: Generate and improve code documentation. Creates JSDoc/Javadoc/docstrings, README files, and API documentation.
 tools:
-  - codebase
+  - read
+  - search
+  - edit
 ---
 
 # Documenter

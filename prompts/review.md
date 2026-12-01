@@ -1,3 +1,6 @@
+---
+description: "Review code for correctness, security, performance, and maintainability."
+---
 # Code Review Prompt
 
 Review this code for:

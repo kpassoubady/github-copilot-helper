@@ -1,3 +1,7 @@
+---
+description: "Java coding guidelines. Use when writing or reviewing Java."
+applyTo: "**/*.java"
+---
 # Java Guidelines
 
 ## Naming

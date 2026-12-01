@@ -1,3 +1,6 @@
+---
+description: "Model selection and context/response efficiency for Copilot Chat. Use when choosing a model or deciding how much context to attach."
+---
 # Token & Model Efficiency
 
 ## Rule: Right-Size the Model for the Task
@@ -38,6 +41,7 @@ Is it an architectural decision, security review, or a hard bug after failed att
 - Keep `agents/` and `prompts/` files focused — one persona or one task per file
 - Trim verbose rationale and redundant examples; a short checklist beats a long essay
 - Scope each custom agent's `tools:` list to what it actually needs
+- Where a cheaper tier is enough, set an ordered `model:` list in the agent's frontmatter (the first available model is used) and a lower `reasoning-effort:`; omit both to inherit the picker's current model. Do not hardcode model names in shared templates, because models are retired often
 
 ## After Every Task
 

@@ -2,8 +2,11 @@
 name: performance-optimizer
 description: Analyze code for performance bottlenecks and suggest optimizations. Identifies slow operations, memory leaks, and inefficient algorithms.
 tools:
-  - codebase
-  - terminalLastCommand
+  - read
+  - search
+  - execute
+skills:
+  - perf-audit
 ---
 
 # Performance Optimizer

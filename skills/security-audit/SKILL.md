@@ -27,6 +27,10 @@ The agent will systematically analyze the codebase against the following vectors
 5. **Security Misconfigurations**: Are headers (CORS, CSP) and framework defaults properly locked down?
 6. **Cross-Site Scripting (XSS)**: Are inputs properly encoded before rendering?
 
+## Secret Scanning
+
+Before reporting on hardcoded secrets, use GitHub's secret scanning where it is available (repository Security tab, or the secret scanning tools offered to Copilot agents) and merge its findings into the report. If it is not enabled, search for key-like strings manually and recommend enabling secret scanning and push protection.
+
 ## Output Format
 
 The agent will generate a report artifact (`security-audit-report.md`) detailing:

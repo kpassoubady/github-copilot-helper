@@ -1,3 +1,6 @@
+---
+description: "Refactor code safely while preserving behavior and the public API."
+---
 # Safe Refactoring Prompt
 
 Refactor this code while:

@@ -1,3 +1,6 @@
+---
+description: "Analyze code for performance bottlenecks and suggest optimizations."
+---
 # Performance Optimization Prompt
 
 Analyze this code for performance bottlenecks and suggest optimizations:
