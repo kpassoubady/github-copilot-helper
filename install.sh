@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
 #
-# install.sh — Install GitHub Copilot instructions to a target project or globally.
+# install.sh — Install GitHub Copilot customizations to a target project or globally.
+#
+# Files are copied to the locations Copilot discovers:
+#   Project: .github/copilot-instructions.md, .github/instructions/, .github/prompts/,
+#            .github/agents/, .github/skills/, .github/hooks/
+#   Global:  ~/.copilot/ (override with COPILOT_HOME) with the same layout, minus prompts
 #
 # Usage:
 #   ./install.sh /path/to/project           # Install to project
-#   ./install.sh -g                         # Install globally (~/.github-copilot)
+#   ./install.sh -g                         # Install globally (~/.copilot)
 #   ./install.sh -d /path/to/project        # Dry run
 #   ./install.sh -f /path/to/project        # Force overwrite
+#   ./install.sh -a /path/to/project        # Also write AGENTS.md
 #   ./install.sh -m instructions /path/to   # Specific modules only
 #
 set -euo pipefail
 
-# Global install location
-GLOBAL_DIR="${GITHUB_COPILOT_HOME:-$HOME/.github-copilot}"
+# Global install location (Copilot's user-level home)
+GLOBAL_DIR="${COPILOT_HOME:-$HOME/.copilot}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -35,9 +41,10 @@ usage() {
   echo -e "${BOLD}Usage:${NC} ./install.sh [options] [target-project-path]"
   echo ""
   echo -e "${BOLD}Options:${NC}"
-  echo "  -g, --global      Install globally to ~/.github-copilot (user-level)"
+  echo "  -g, --global      Install globally to ~/.copilot (user-level, or \$COPILOT_HOME)"
   echo "  -f, --force       Overwrite existing files (default: skip)"
   echo "  -d, --dry-run     Show what would be installed without copying"
+  echo "  -a, --agents-md   Also install base instructions as AGENTS.md (project mode only)"
   echo "  -m, --modules     Comma-separated list of modules (default: all)"
   echo "  -h, --help        Show this help message"
   echo ""
@@ -55,28 +62,31 @@ usage() {
 FORCE=false
 DRY_RUN=false
 GLOBAL_INSTALL=false
+AGENTS_MD=false
 MODULES=()
 TARGET_PATH=""
 
 # Parse args
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    -g|--global)  GLOBAL_INSTALL=true; shift ;;
-    -f|--force)   FORCE=true; shift ;;
-    -d|--dry-run) DRY_RUN=true; shift ;;
+    -g|--global)    GLOBAL_INSTALL=true; shift ;;
+    -f|--force)     FORCE=true; shift ;;
+    -d|--dry-run)   DRY_RUN=true; shift ;;
+    -a|--agents-md) AGENTS_MD=true; shift ;;
     -m|--modules)
       IFS=',' read -ra MODULES <<< "$2"
       shift 2
       ;;
-    -h|--help)    usage; exit 0 ;;
-    -*)           echo -e "${RED}Unknown option: $1${NC}"; usage; exit 1 ;;
-    *)            TARGET_PATH="$1"; shift ;;
+    -h|--help)      usage; exit 0 ;;
+    -*)             echo -e "${RED}Unknown option: $1${NC}"; usage; exit 1 ;;
+    *)              TARGET_PATH="$1"; shift ;;
   esac
 done
 
-# Determine target path
+# Determine target path and destination root
 if [[ "$GLOBAL_INSTALL" == true ]]; then
   TARGET_PATH="$GLOBAL_DIR"
+  DEST_ROOT="$TARGET_PATH"
   if [[ ! -d "$TARGET_PATH" ]]; then
     if [[ "$DRY_RUN" == false ]]; then
       mkdir -p "$TARGET_PATH"
@@ -88,6 +98,7 @@ elif [[ -z "$TARGET_PATH" ]]; then
   exit 1
 elif [[ -d "$TARGET_PATH" ]]; then
   TARGET_PATH="$(cd "$TARGET_PATH" && pwd)"
+  DEST_ROOT="$TARGET_PATH/.github"
 else
   echo -e "${RED}Error: Target path does not exist: $TARGET_PATH${NC}"
   exit 1
@@ -112,6 +123,23 @@ copied=0
 skipped=0
 overwritten=0
 
+# Copy a file, rewriting repo-relative hook paths to absolute ones for global installs
+# (project installs keep `.github/hooks/...`, which resolves from the repository root).
+copy_file() {
+  local src="$1" dest="$2"
+  mkdir -p "$(dirname "$dest")"
+  if [[ "$GLOBAL_INSTALL" == true && ( "$src" == *.json || "$src" == */agents/*.md ) ]]; then
+    local hooks_dir="$DEST_ROOT/hooks"
+    hooks_dir="${hooks_dir//\\/\\\\}"
+    hooks_dir="${hooks_dir//&/\\&}"
+    hooks_dir="${hooks_dir//|/\\|}"
+    sed "s|\.github/hooks/|$hooks_dir/|g" "$src" > "$dest"
+    if [[ -x "$src" ]]; then chmod +x "$dest"; fi
+  else
+    cp -p "$src" "$dest"
+  fi
+}
+
 install_file() {
   local src="$1"
   local dest="$2"
@@ -121,31 +149,18 @@ install_file() {
   basename="$(basename "$src")"
   [[ "$basename" == .* ]] && return
 
-  local dest_dir
-  dest_dir="$(dirname "$dest")"
-
   if [[ -f "$dest" ]]; then
     if [[ "$FORCE" == true ]]; then
-      if [[ "$DRY_RUN" == true ]]; then
-        echo -e "  ${YELLOW}[overwrite]${NC} $dest"
-      else
-        mkdir -p "$dest_dir"
-        cp "$src" "$dest"
-        echo -e "  ${YELLOW}[overwrite]${NC} $dest"
-      fi
+      [[ "$DRY_RUN" == false ]] && copy_file "$src" "$dest"
+      echo -e "  ${YELLOW}[overwrite]${NC} $dest"
       overwritten=$((overwritten + 1))
     else
       echo -e "  ${CYAN}[skip]${NC} $dest (exists)"
       skipped=$((skipped + 1))
     fi
   else
-    if [[ "$DRY_RUN" == true ]]; then
-      echo -e "  ${GREEN}[copy]${NC} $dest"
-    else
-      mkdir -p "$dest_dir"
-      cp "$src" "$dest"
-      echo -e "  ${GREEN}[copy]${NC} $dest"
-    fi
+    [[ "$DRY_RUN" == false ]] && copy_file "$src" "$dest"
+    echo -e "  ${GREEN}[copy]${NC} $dest"
     copied=$((copied + 1))
   fi
 }
@@ -168,78 +183,66 @@ for mod in "${MODULES[@]}"; do
 
   echo -e "${BOLD}[$mod]${NC}"
 
-  # Determine destination prefix based on install mode
-  if [[ "$GLOBAL_INSTALL" == true ]]; then
-    DEST_PREFIX="$TARGET_PATH"
-  else
-    DEST_PREFIX="$TARGET_PATH/.github/copilot"
-  fi
-
   case "$mod" in
     instructions)
-      if [[ "$GLOBAL_INSTALL" == true ]]; then
-        # Global: copy all instructions to instructions/
-        while IFS= read -r -d '' file; do
-          basename="$(basename "$file")"
-          install_file "$file" "$DEST_PREFIX/instructions/$basename"
-        done < <(find "$SCRIPT_DIR/instructions" -maxdepth 1 -name "*.md" -type f -print0)
-      else
-        # Project: Install base instructions to .github/copilot-instructions.md
-        if [[ -f "$SCRIPT_DIR/instructions/base.md" ]]; then
-          install_file "$SCRIPT_DIR/instructions/base.md" "$TARGET_PATH/.github/copilot-instructions.md"
+      # base.md is the repo-wide instruction file; the rest are path-specific *.instructions.md
+      while IFS= read -r -d '' file; do
+        name="$(basename "$file" .md)"
+        if [[ "$name" == "base" ]]; then
+          install_file "$file" "$DEST_ROOT/copilot-instructions.md"
+          if [[ "$AGENTS_MD" == true && "$GLOBAL_INSTALL" == false ]]; then
+            install_file "$file" "$TARGET_PATH/AGENTS.md"
+          fi
+        else
+          install_file "$file" "$DEST_ROOT/instructions/$name.instructions.md"
         fi
-        # Copy other instruction templates to .github/copilot/
-        while IFS= read -r -d '' file; do
-          basename="$(basename "$file")"
-          [[ "$basename" == "base.md" ]] && continue
-          rel_name="${basename%.md}"
-          install_file "$file" "$DEST_PREFIX/instructions-$rel_name.md"
-        done < <(find "$SCRIPT_DIR/instructions" -maxdepth 1 -name "*.md" -type f -print0)
-      fi
+      done < <(find "$SCRIPT_DIR/instructions" -maxdepth 1 -name "*.md" -type f -print0)
       ;;
     prompts)
-      while IFS= read -r -d '' file; do
-        basename="$(basename "$file")"
-        install_file "$file" "$DEST_PREFIX/prompts/$basename"
-      done < <(find "$SCRIPT_DIR/prompts" -maxdepth 1 -name "*.md" -type f -print0)
+      if [[ "$GLOBAL_INSTALL" == true ]]; then
+        echo -e "  ${CYAN}[skip]${NC} Prompt files have no user-level ~/.copilot location. Use a project install."
+      else
+        while IFS= read -r -d '' file; do
+          install_file "$file" "$DEST_ROOT/prompts/$(basename "$file" .md).prompt.md"
+        done < <(find "$SCRIPT_DIR/prompts" -maxdepth 1 -name "*.md" -type f -print0)
+      fi
       ;;
     rules)
       while IFS= read -r -d '' file; do
-        basename="$(basename "$file")"
-        install_file "$file" "$DEST_PREFIX/rules/$basename"
+        install_file "$file" "$DEST_ROOT/instructions/rules/$(basename "$file" .md).instructions.md"
       done < <(find "$SCRIPT_DIR/rules" -maxdepth 1 -name "*.md" -type f -print0)
       ;;
     templates)
       while IFS= read -r -d '' file; do
-        basename="$(basename "$file")"
-        install_file "$file" "$DEST_PREFIX/templates/$basename"
+        install_file "$file" "$DEST_ROOT/copilot-helper/templates/$(basename "$file")"
       done < <(find "$SCRIPT_DIR/templates" -maxdepth 1 -name "*.md" -type f -print0)
       ;;
-    agents|skills|hooks)
+    agents)
+      # Flatten agents/<group>/<name>.md to agents/<name>.agent.md
       while IFS= read -r -d '' file; do
-        rel_path="${file#$SCRIPT_DIR/}"
-        install_file "$file" "$DEST_PREFIX/${rel_path#*/}"
+        install_file "$file" "$DEST_ROOT/agents/$(basename "$file" .md).agent.md"
+      done < <(find "$SCRIPT_DIR/agents" -type f -name "*.md" ! -path "*/.*" -print0)
+      ;;
+    skills|hooks)
+      while IFS= read -r -d '' file; do
+        install_file "$file" "$DEST_ROOT/$mod/${file#$SCRIPT_DIR/$mod/}"
       done < <(find "$SCRIPT_DIR/$mod" -type f ! -path "*/.*" -print0)
-
-      if [[ "$mod" == "hooks" && "$GLOBAL_INSTALL" == false && "$DRY_RUN" == false ]]; then
-        mkdir -p "$TARGET_PATH/.vscode"
-        settings_file="$TARGET_PATH/.vscode/settings.json"
-        echo -e "  ${YELLOW}[config]${NC} Wiring Copilot hooks into .vscode/settings.json"
-        
-        if [[ ! -f "$settings_file" ]]; then
-          echo "{}" > "$settings_file"
-        fi
-        
-        if command -v jq &>/dev/null; then
-          jq '."github.copilot.advanced" += {"hooks": {"PreToolUse": [{"command": "bash .github/copilot/hooks/lint-before-commit.sh", "matcher": "Bash(git commit*)"}, {"command": "bash .github/copilot/hooks/test-before-push.sh", "matcher": "Bash(git push*)"}], "PostToolUse": [{"command": "bash .github/copilot/hooks/format-on-save.sh", "matcher": "Edit|Write"}]}}' "$settings_file" > "${settings_file}.tmp" && mv "${settings_file}.tmp" "$settings_file"
-        else
-          echo -e "  ${RED}[warning]${NC} 'jq' not found. Cannot auto-configure .vscode/settings.json. Please configure hooks manually."
-        fi
-      fi
       ;;
   esac
 
   echo ""
 done
+
+# Point out leftovers from older versions of this installer (never deleted automatically)
+if [[ "$GLOBAL_INSTALL" == false && "$DRY_RUN" == false ]]; then
+  for legacy in agents skills hooks prompts rules templates; do
+    if [[ -d "$TARGET_PATH/.github/copilot/$legacy" ]]; then
+      echo -e "${YELLOW}Note:${NC} found legacy '.github/copilot/$legacy' from an older install. Copilot does not read it; remove it manually."
+    fi
+  done
+  if [[ -f "$TARGET_PATH/.vscode/settings.json" ]] && grep -q 'github.copilot.advanced' "$TARGET_PATH/.vscode/settings.json"; then
+    echo -e "${YELLOW}Note:${NC} .vscode/settings.json still has a legacy 'github.copilot.advanced' hooks block. Hooks now load from .github/hooks/*.json; remove the old block."
+  fi
+fi
 
 echo -e "${BOLD}Done.${NC} ${GREEN}$copied copied${NC}, ${CYAN}$skipped skipped${NC}, ${YELLOW}$overwritten overwritten${NC}"

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "github-copilot-helper",
+  "description": "Reusable GitHub Copilot skills and custom agents: code review, debugging, testing, refactoring, documentation, performance and security audits.",
+  "author": { "name": "Kangeyan Passoubady" },
+  "repository": "https://github.com/kpassoubady/github-copilot-helper",
+  "license": "MIT",
+  "keywords": ["copilot", "skills", "agents", "code-review", "testing"]
+}
