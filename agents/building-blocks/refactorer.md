@@ -2,8 +2,10 @@
 name: refactorer
 description: Safely refactor code while preserving behavior. Improves readability, reduces complexity, and removes duplication without breaking functionality.
 tools:
-  - codebase
-  - terminalLastCommand
+  - read
+  - search
+  - edit
+  - execute
 ---
 
 # Refactorer

@@ -1,0 +1,14 @@
+{
+  "name": "github-copilot-helper",
+  "owner": { "name": "Kangeyan Passoubady" },
+  "metadata": {
+    "description": "Reusable GitHub Copilot skills and custom agents"
+  },
+  "plugins": [
+    {
+      "name": "github-copilot-helper",
+      "description": "Reusable GitHub Copilot skills and custom agents: code review, debugging, testing, refactoring, documentation, performance and security audits.",
+      "source": "./plugins/github-copilot-helper"
+    }
+  ]
+}

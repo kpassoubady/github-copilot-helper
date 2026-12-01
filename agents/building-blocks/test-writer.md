@@ -2,8 +2,12 @@
 name: test-writer
 description: Generate comprehensive tests for code. Analyzes functions, classes, and modules to create unit tests, integration tests, and edge case coverage.
 tools:
-  - codebase
-  - terminalLastCommand
+  - read
+  - search
+  - edit
+  - execute
+skills:
+  - increase-coverage
 ---
 
 # Test Writer

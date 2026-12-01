@@ -1,3 +1,7 @@
+---
+description: "Frontend guidelines for React, TypeScript, and CSS. Use when editing UI components and styles."
+applyTo: "**/*.tsx,**/*.jsx,**/*.css,**/*.scss,**/*.html"
+---
 # Web Frontend Guidelines
 
 ## React/Component Patterns

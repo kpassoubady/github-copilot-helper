@@ -1,3 +1,7 @@
+---
+description: "Test-writing guidelines. Use when creating or editing tests."
+applyTo: "**/*.test.*,**/*.spec.*,**/tests/**,**/__tests__/**"
+---
 # Testing Guidelines
 
 ## Test Structure

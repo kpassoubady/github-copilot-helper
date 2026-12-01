@@ -1,3 +1,7 @@
+---
+description: "Python coding guidelines. Use when writing or reviewing Python."
+applyTo: "**/*.py"
+---
 # Python Guidelines
 
 ## Style

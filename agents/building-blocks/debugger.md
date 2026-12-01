@@ -2,9 +2,10 @@
 name: debugger
 description: Diagnose and fix bugs systematically. Analyzes symptoms, identifies root causes, and proposes minimal fixes.
 tools:
-  - codebase
-  - terminalLastCommand
-  - usedContext
+  - read
+  - search
+  - edit
+  - execute
 ---
 
 # Debugger

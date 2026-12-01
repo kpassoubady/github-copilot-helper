@@ -2,8 +2,9 @@
 name: architect
 description: System design and architectural decision maker. Focuses on non-functional requirements, component boundaries, and technology selection.
 tools:
-  - codebase
-  - githubRepo
+  - read
+  - search
+  - web
 ---
 
 # Architect Subagent

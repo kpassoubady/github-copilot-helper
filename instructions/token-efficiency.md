@@ -1,3 +1,6 @@
+---
+description: "Expanded guide to model, context, and response efficiency in Copilot Chat. Use when tuning cost or context usage."
+---
 # Token & Model Efficiency — Expanded Guide
 
 The short version lives in [`rules/token-efficiency.md`](../rules/token-efficiency.md). This file expands on the reasoning and gives worked examples — combine it into your project's instructions if you want the fuller version, not just the quick rules.

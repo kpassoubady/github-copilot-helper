@@ -1,3 +1,6 @@
+---
+description: "Generate documentation for functions, classes, and modules."
+---
 # Documentation Prompt
 
 Generate documentation for this code:

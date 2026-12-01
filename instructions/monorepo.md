@@ -1,3 +1,6 @@
+---
+description: "Monorepo workspace guidelines. Use when working across packages in a monorepo."
+---
 # Monorepo Guidelines
 
 ## Overview

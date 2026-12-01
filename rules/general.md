@@ -1,3 +1,7 @@
+---
+description: "General coding standards (naming, structure, error handling). Use when writing or reviewing code in any language."
+applyTo: "**"
+---
 # General Coding Standards
 
 ## Naming

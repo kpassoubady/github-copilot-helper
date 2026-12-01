@@ -1,3 +1,7 @@
+---
+description: "CI/CD guidance for GitHub Actions. Use when editing workflows or deployment pipelines."
+applyTo: ".github/workflows/**"
+---
 # CI/CD Guidelines
 
 ## GitHub Actions Basics

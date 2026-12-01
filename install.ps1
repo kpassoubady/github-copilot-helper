@@ -1,20 +1,25 @@
 <#
 .SYNOPSIS
-    Install GitHub Copilot instructions to a target project or globally.
+    Install GitHub Copilot customizations to a target project or globally.
 
 .DESCRIPTION
-    Copies Copilot instructions, prompts, rules, agents, and templates to a project's
-    .github directory or to a global user-level location (~/.github-copilot).
+    Copies Copilot instructions, prompts, rules, agents, skills, hooks, and templates to the
+    locations Copilot discovers: a project's .github directory, or the user-level
+    ~/.copilot directory (override with the COPILOT_HOME environment variable).
 
 .PARAMETER TargetPath
     Path to the target project directory. Not required if using -Global.
 
 .PARAMETER Global
-    Install globally to ~/.github-copilot (user-level, applies to all projects).
+    Install globally to ~/.copilot (user-level, applies to all projects).
+    Prompt files have no user-level location and are skipped.
+
+.PARAMETER AgentsMd
+    Also install the base instructions as AGENTS.md (project mode only).
 
 .PARAMETER Modules
     Comma-separated list of modules to install. Default: all available.
-    Options: instructions, prompts, rules, templates, agents
+    Options: instructions, prompts, rules, templates, agents, skills, hooks
 
 .PARAMETER Force
     Overwrite existing files. Default: skip existing.
@@ -53,6 +58,9 @@ param(
     [switch]$Force,
 
     [Parameter(Mandatory = $false)]
+    [switch]$AgentsMd,
+
+    [Parameter(Mandatory = $false)]
     [switch]$DryRun
 )
 
@@ -62,7 +70,7 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AllModules = @("instructions", "prompts", "rules", "templates", "agents", "skills", "hooks")
 
 # Global install location
-$GlobalDir = if ($env:GITHUB_COPILOT_HOME) { $env:GITHUB_COPILOT_HOME } else { Join-Path $HOME ".github-copilot" }
+$GlobalDir = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME ".copilot" }
 
 # Stats
 $Script:Copied = 0
@@ -75,6 +83,26 @@ function Write-Status {
     Write-Host $Message
 }
 
+# Copy a file, rewriting repo-relative hook paths to absolute ones for global installs
+# (project installs keep `.github/hooks/...`, which resolves from the repository root).
+function Copy-HelperFile {
+    param([string]$Source, [string]$Destination)
+
+    $DestDir = Split-Path -Parent $Destination
+    if (-not (Test-Path $DestDir)) {
+        New-Item -ItemType Directory -Path $DestDir -Force | Out-Null
+    }
+
+    $IsRewritable = $Source.EndsWith(".json") -or ($Source -match "[\\/]agents[\\/].*\.md$")
+    if ($GlobalInstall -and $IsRewritable) {
+        $HooksDir = (Join-Path $DestRoot "hooks") -replace "\\", "/"
+        $Text = [System.IO.File]::ReadAllText($Source).Replace(".github/hooks/", "$HooksDir/")
+        [System.IO.File]::WriteAllText($Destination, $Text, (New-Object System.Text.UTF8Encoding $false))
+    } else {
+        Copy-Item -Path $Source -Destination $Destination -Force
+    }
+}
+
 function Install-File {
     param([string]$Source, [string]$Destination)
 
@@ -82,34 +110,18 @@ function Install-File {
     $BaseName = Split-Path -Leaf $Source
     if ($BaseName.StartsWith(".")) { return }
 
-    $DestDir = Split-Path -Parent $Destination
-
     if (Test-Path $Destination) {
         if ($Force) {
-            if ($DryRun) {
-                Write-Status "overwrite" $Destination "Yellow"
-            } else {
-                if (-not (Test-Path $DestDir)) {
-                    New-Item -ItemType Directory -Path $DestDir -Force | Out-Null
-                }
-                Copy-Item -Path $Source -Destination $Destination -Force
-                Write-Status "overwrite" $Destination "Yellow"
-            }
+            if (-not $DryRun) { Copy-HelperFile -Source $Source -Destination $Destination }
+            Write-Status "overwrite" $Destination "Yellow"
             $Script:Overwritten++
         } else {
             Write-Status "skip" "$Destination (exists)" "Cyan"
             $Script:Skipped++
         }
     } else {
-        if ($DryRun) {
-            Write-Status "copy" $Destination "Green"
-        } else {
-            if (-not (Test-Path $DestDir)) {
-                New-Item -ItemType Directory -Path $DestDir -Force | Out-Null
-            }
-            Copy-Item -Path $Source -Destination $Destination
-            Write-Status "copy" $Destination "Green"
-        }
+        if (-not $DryRun) { Copy-HelperFile -Source $Source -Destination $Destination }
+        Write-Status "copy" $Destination "Green"
         $Script:Copied++
     }
 }
@@ -123,6 +135,7 @@ if ($Global) {
         }
     }
     $GlobalInstall = $true
+    $DestRoot = $TargetPath
 } elseif ([string]::IsNullOrWhiteSpace($TargetPath)) {
     Write-Host "Error: Target project path is required (or use -Global for global install)." -ForegroundColor Red
     exit 1
@@ -132,6 +145,7 @@ if ($Global) {
 } else {
     $TargetPath = (Resolve-Path $TargetPath).Path
     $GlobalInstall = $false
+    $DestRoot = Join-Path $TargetPath ".github"
 }
 
 # Parse modules
@@ -178,99 +192,67 @@ foreach ($mod in $SelectedModules) {
 
     Write-Host "[$mod]" -ForegroundColor White
 
-    # Determine destination prefix based on install mode
-    if ($GlobalInstall) {
-        $DestPrefix = $TargetPath
-    } else {
-        $DestPrefix = Join-Path $TargetPath ".github\copilot"
-    }
-
     switch ($mod) {
         "instructions" {
-            if ($GlobalInstall) {
-                # Global: copy all instructions to instructions/
-                Get-ChildItem -Path $modPath -Filter "*.md" -File | ForEach-Object {
-                    $dest = Join-Path $DestPrefix "instructions\$($_.Name)"
-                    Install-File -Source $_.FullName -Destination $dest
-                }
-            } else {
-                # Project: Install base instructions to .github/copilot-instructions.md
-                $basePath = Join-Path $modPath "base.md"
-                if (Test-Path $basePath) {
-                    $dest = Join-Path $TargetPath ".github\copilot-instructions.md"
-                    Install-File -Source $basePath -Destination $dest
-                }
-                # Copy other instruction templates
-                Get-ChildItem -Path $modPath -Filter "*.md" -File | Where-Object { $_.Name -ne "base.md" } | ForEach-Object {
-                    $relName = $_.BaseName
-                    $dest = Join-Path $DestPrefix "instructions-$relName.md"
-                    Install-File -Source $_.FullName -Destination $dest
+            # base.md is the repo-wide instruction file; the rest are path-specific *.instructions.md
+            Get-ChildItem -Path $modPath -Filter "*.md" -File | ForEach-Object {
+                if ($_.BaseName -eq "base") {
+                    Install-File -Source $_.FullName -Destination (Join-Path $DestRoot "copilot-instructions.md")
+                    if ($AgentsMd -and -not $GlobalInstall) {
+                        Install-File -Source $_.FullName -Destination (Join-Path $TargetPath "AGENTS.md")
+                    }
+                } else {
+                    Install-File -Source $_.FullName -Destination (Join-Path $DestRoot "instructions\$($_.BaseName).instructions.md")
                 }
             }
         }
         "prompts" {
-            Get-ChildItem -Path $modPath -Filter "*.md" -File | ForEach-Object {
-                $dest = Join-Path $DestPrefix "prompts\$($_.Name)"
-                Install-File -Source $_.FullName -Destination $dest
+            if ($GlobalInstall) {
+                Write-Status "skip" "Prompt files have no user-level ~/.copilot location. Use a project install." "Cyan"
+            } else {
+                Get-ChildItem -Path $modPath -Filter "*.md" -File | ForEach-Object {
+                    Install-File -Source $_.FullName -Destination (Join-Path $DestRoot "prompts\$($_.BaseName).prompt.md")
+                }
             }
         }
         "rules" {
             Get-ChildItem -Path $modPath -Filter "*.md" -File | ForEach-Object {
-                $dest = Join-Path $DestPrefix "rules\$($_.Name)"
-                Install-File -Source $_.FullName -Destination $dest
+                Install-File -Source $_.FullName -Destination (Join-Path $DestRoot "instructions\rules\$($_.BaseName).instructions.md")
             }
         }
         "templates" {
             Get-ChildItem -Path $modPath -Filter "*.md" -File | ForEach-Object {
-                $dest = Join-Path $DestPrefix "templates\$($_.Name)"
-                Install-File -Source $_.FullName -Destination $dest
+                Install-File -Source $_.FullName -Destination (Join-Path $DestRoot "copilot-helper\templates\$($_.Name)")
             }
         }
-        "agents", "skills", "hooks" {
-            Get-ChildItem -Path $modPath -Recurse -File | Where-Object { -not $_.Name.StartsWith(".") } | ForEach-Object {
-                $relPath = $_.FullName.Substring($modPath.Length + 1)
-                $dest = Join-Path $DestPrefix "$mod\$relPath"
-                Install-File -Source $_.FullName -Destination $dest
+        "agents" {
+            # Flatten agents/<group>/<name>.md to agents/<name>.agent.md
+            Get-ChildItem -Path $modPath -Recurse -Filter "*.md" -File | ForEach-Object {
+                Install-File -Source $_.FullName -Destination (Join-Path $DestRoot "agents\$($_.BaseName).agent.md")
             }
-
-            if ($mod -eq "hooks" -and -not $GlobalInstall -and -not $DryRun) {
-                $vscodeDir = Join-Path $TargetPath ".vscode"
-                if (-not (Test-Path $vscodeDir)) {
-                    New-Item -ItemType Directory -Path $vscodeDir -Force | Out-Null
-                }
-                $settingsFile = Join-Path $vscodeDir "settings.json"
-                Write-Status "config" "Wiring Copilot hooks into .vscode/settings.json" "Yellow"
-
-                $settings = @{}
-                if (Test-Path $settingsFile) {
-                    try {
-                        $settings = Get-Content $settingsFile -Raw | ConvertFrom-Json -AsHashtable
-                    } catch {
-                        $settings = @{}
-                    }
-                }
-
-                if (-not $settings.Contains("github.copilot.advanced")) {
-                    $settings["github.copilot.advanced"] = @{}
-                }
-                if (-not $settings["github.copilot.advanced"].Contains("hooks")) {
-                    $settings["github.copilot.advanced"]["hooks"] = @{}
-                }
-                
-                $settings["github.copilot.advanced"]["hooks"]["PreToolUse"] = @(
-                    @{ command = "bash .github/copilot/hooks/lint-before-commit.sh"; matcher = "Bash(git commit*)" },
-                    @{ command = "bash .github/copilot/hooks/test-before-push.sh"; matcher = "Bash(git push*)" }
-                )
-                $settings["github.copilot.advanced"]["hooks"]["PostToolUse"] = @(
-                    @{ command = "bash .github/copilot/hooks/format-on-save.sh"; matcher = "Edit|Write" }
-                )
-
-                $settings | ConvertTo-Json -Depth 10 | Set-Content $settingsFile
+        }
+        { $_ -in "skills", "hooks" } {
+            Get-ChildItem -Path $modPath -Recurse -File | ForEach-Object {
+                $relPath = $_.FullName.Substring($modPath.Length + 1)
+                Install-File -Source $_.FullName -Destination (Join-Path $DestRoot "$mod\$relPath")
             }
         }
     }
 
     Write-Host ""
+}
+
+# Point out leftovers from older versions of this installer (never deleted automatically)
+if (-not $GlobalInstall -and -not $DryRun) {
+    foreach ($legacy in "agents", "skills", "hooks", "prompts", "rules", "templates") {
+        if (Test-Path (Join-Path $TargetPath ".github\copilot\$legacy") -PathType Container) {
+            Write-Host "Note: found legacy '.github\copilot\$legacy' from an older install. Copilot does not read it; remove it manually." -ForegroundColor Yellow
+        }
+    }
+    $LegacySettings = Join-Path $TargetPath ".vscode\settings.json"
+    if ((Test-Path $LegacySettings) -and (Select-String -Path $LegacySettings -Pattern "github.copilot.advanced" -Quiet)) {
+        Write-Host "Note: .vscode\settings.json still has a legacy 'github.copilot.advanced' hooks block. Hooks now load from .github/hooks/*.json; remove the old block." -ForegroundColor Yellow
+    }
 }
 
 Write-Host "Done. " -NoNewline

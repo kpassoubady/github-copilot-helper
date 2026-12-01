@@ -1,3 +1,7 @@
+---
+description: "Backend API patterns (REST, validation, error responses). Use when editing API routes, controllers, or handlers."
+applyTo: "**/api/**,**/routes/**,**/controllers/**,**/handlers/**"
+---
 # Backend API Guidelines
 
 ## API Design

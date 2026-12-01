@@ -1,3 +1,6 @@
+---
+description: "Async and concurrency patterns. Use when writing asynchronous or concurrent code."
+---
 # Async/Concurrency Guidelines
 
 ## General Principles

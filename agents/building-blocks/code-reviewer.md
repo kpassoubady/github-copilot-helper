@@ -2,8 +2,10 @@
 name: code-reviewer
 description: Review code changes for correctness, security, performance, and maintainability. Works on staged changes, diffs, or PRs.
 tools:
-  - codebase
-  - githubRepo
+  - read
+  - search
+skills:
+  - security-audit
 ---
 
 # Code Reviewer

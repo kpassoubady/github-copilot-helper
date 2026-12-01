@@ -1,3 +1,6 @@
+---
+description: "Generate tests that follow the project's existing patterns and cover edge cases."
+---
 # Test Generation Prompt
 
 Generate tests for this code:
