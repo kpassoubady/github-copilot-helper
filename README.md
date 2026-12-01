@@ -1,6 +1,6 @@
 # GitHub Copilot Helper
 
-A portable collection of GitHub Copilot customizations — instructions, prompts, and templates — that work across any project and platform (Unix/Windows).
+A portable collection of GitHub Copilot customizations — instructions, prompts, rules, agents, skills, and hooks — that work across any project and platform (Unix/Windows). Install them with the scripts below or as a Copilot plugin.
 
 ## Why This Repo Is Useful
 
@@ -23,7 +23,7 @@ This repo gives you a ready-made, reusable set of Copilot customizations — ins
 | `rules/` | Coding standards | Language-specific style guides and best practices |
 | `agents/` | Custom subagents | Specialized personas (`building-blocks/` and `orchestrators/`) |
 | `skills/` | Agent skills | Multi-step workflows for autonomous execution |
-| `hooks/` | Agent hooks | Deterministic shell scripts (formatting, linting, testing) |
+| `hooks/` | Agent hooks | `quality-gates.json` plus shell scripts (formatting, linting, testing) |
 | `templates/` | Starter templates | Quick-start templates for new projects |
 
 ## Quick Start
@@ -40,7 +40,7 @@ Install once, applies to all projects:
 .\install.ps1 -Global
 ```
 
-This installs to `~/.github-copilot/` (customizable via `GITHUB_COPILOT_HOME` env var).
+This installs to `~/.copilot/` (customizable via the `COPILOT_HOME` env var). Prompt files have no user-level location, so the global install skips them.
 
 ### Project Install
 
@@ -54,7 +54,7 @@ Install to a specific project:
 .\install.ps1 -TargetPath "C:\path\to\your\project"
 ```
 
-This copies files to the project's `.github/` directory.
+This copies files to the locations Copilot discovers under the project's `.github/` directory (see [Install Locations](#install-locations)).
 
 ## Install Options
 
@@ -74,6 +74,9 @@ This copies files to the project's `.github/` directory.
 # Force overwrite existing files
 ./install.sh -f -g
 ./install.sh -f /path/to/project
+
+# Also write the base instructions as AGENTS.md (project mode)
+./install.sh -a /path/to/project
 
 # Install specific modules only
 ./install.sh -g -m instructions
@@ -97,42 +100,64 @@ This copies files to the project's `.github/` directory.
 .\install.ps1 -Global -Force
 .\install.ps1 -Force -TargetPath "C:\path\to\project"
 
+# Also write the base instructions as AGENTS.md (project mode)
+.\install.ps1 -AgentsMd -TargetPath "C:\path\to\project"
+
 # Install specific modules only
 .\install.ps1 -Global -Modules "instructions,agents"
 .\install.ps1 -Modules "instructions" -TargetPath "C:\path\to\project"
 ```
 
-## How GitHub Copilot Uses These
+## Install as a Plugin
 
-GitHub Copilot reads instructions from multiple locations:
+Skills and custom agents are also packaged as a Copilot plugin (Agent Plugins 1.0), so you can skip the installer:
 
-### Global Install (`~/.github-copilot/`)
-
-After global install, configure VS Code to use them:
-
-```json
-{
-  "github.copilot.chat.codeGeneration.instructions": [
-    { "file": "~/.github-copilot/instructions/base.md" }
-  ]
-}
+```bash
+# Copilot CLI
+copilot plugin marketplace add kpassoubady/github-copilot-helper
+copilot plugin install github-copilot-helper@github-copilot-helper
 ```
 
-Custom agents from `~/.github-copilot/agents/` are automatically available.
+In VS Code or the Copilot app, add the same repository as a marketplace from **Customize** and install `github-copilot-helper`.
 
-### Project Install (`.github/`)
+- The plugin contains the skills and the agents (without `formatter`, which needs the hook scripts). Instructions, rules, prompts, and hooks are not packaged — use the installer for those.
+- Plugins are the durable path in managed organizations: when an admin sets `strictPluginOnlyCustomization`, standalone skills, agents, and hooks copied into a repo can be blocked, while plugin content stays eligible.
+- The plugin directory `plugins/github-copilot-helper/` is generated. After editing `skills/` or `agents/`, run `./scripts/build-plugin.sh` and commit the result.
 
-- `.github/copilot-instructions.md` — Applied to all Copilot interactions in that repo
-- `.github/copilot/agents/` — Project-specific custom agents
+### Team rollout
+
+Team maintainers can select this plugin as a team default (Team customizations), and a repository can enable it for everyone with `enabledPlugins` in `.github/copilot/settings.json`. Individual skills can also be installed from this repository with `gh skill install` (GitHub CLI, preview).
+
+## How GitHub Copilot Uses These
 
 ### Install Locations
 
-| Mode | Location | Scope |
-|------|----------|-------|
-| Global | `~/.github-copilot/` | All projects |
-| Project | `.github/copilot/` | Single project |
+| Module | Project (`.github/`) | Global (`~/.copilot/`) |
+|--------|----------------------|------------------------|
+| `instructions/base.md` | `copilot-instructions.md` (and `AGENTS.md` with `-a`) | `copilot-instructions.md` |
+| other `instructions/*.md` | `instructions/<name>.instructions.md` | `instructions/<name>.instructions.md` |
+| `rules/*.md` | `instructions/rules/<name>.instructions.md` | `instructions/rules/<name>.instructions.md` |
+| `prompts/*.md` | `prompts/<name>.prompt.md` | not supported (skipped) |
+| `agents/**/<name>.md` | `agents/<name>.agent.md` | `agents/<name>.agent.md` |
+| `skills/<name>/` | `skills/<name>/` | `skills/<name>/` |
+| `hooks/` | `hooks/quality-gates.json`, `hooks/scripts/*.sh` | same, under `~/.copilot/hooks/` |
+| `templates/*.md` | `copilot-helper/templates/` (not read by Copilot; copy and customize) | same |
 
-You can customize the global location with the `GITHUB_COPILOT_HOME` environment variable.
+Instruction files with `applyTo` globs load only for matching files. Files with only a `description` load on demand. Global installs rewrite hook script paths to absolute paths. Use `COPILOT_HOME` to move the global location.
+
+### Upgrading from older installs
+
+Older versions wrote to `.github/copilot/` (project) and `~/.github-copilot/` (global), which Copilot never read, and wired hooks through a `github.copilot.advanced` block in `.vscode/settings.json`. Re-run the installer, then delete those leftovers manually — the installer prints a note when it finds them.
+
+## Hooks Setup
+
+Hooks load from `.github/hooks/*.json` (Copilot CLI and the cloud agent). The installer copies `quality-gates.json` and the scripts; there is nothing to wire into VS Code settings. Hook entries use `bash` commands, so on Windows run Copilot where `bash` is available (Git Bash or WSL).
+
+Hook scripts read the event JSON from stdin (`toolName`, `toolArgs`) and need `jq` to parse it. Without `jq`, the commit and push gates still match on the raw payload and the formatter does nothing. A blocking hook prints one `permissionDecision` JSON object and exits 0. Test a hook locally:
+
+```bash
+echo '{"toolName":"bash","toolArgs":{"command":"git commit -m x"}}' | bash .github/hooks/scripts/lint-before-commit.sh
+```
 
 ## Current Contents
 
@@ -182,6 +207,9 @@ Agents are split into two categories: Orchestrators (decision makers) and Buildi
 | `agents/building-blocks/documenter.md` | Generate JSDoc/Javadoc/docstrings and API docs |
 | `agents/building-blocks/debugger.md` | Diagnose and fix bugs systematically |
 | `agents/building-blocks/performance-optimizer.md` | Analyze performance bottlenecks and suggest optimizations |
+| `agents/building-blocks/formatter.md` | Make edits and auto-format them through an agent-scoped hook |
+
+Agents use the current tool aliases (`read`, `search`, `edit`, `execute`, `web`) and some declare `skills:` to load matching helper skills. Copilot CLI also ships built-in agents (`explore`, `task`, `general-purpose`, `code-review`, `research`, `rubber-duck`, `security-review`); the helper agents add project-specific checklists on top of them, so pick whichever fits.
 
 ### Skills
 
@@ -197,15 +225,17 @@ Agent Skills provide Copilot with multi-step workflows.
 
 ### Hooks
 
-Agent Hooks run deterministic bash scripts at specific points during Copilot's loop.
+Hooks run deterministic scripts at specific points in Copilot's loop. They are wired by `hooks/quality-gates.json`.
 
-| File | Copilot Hook Trigger | What it does |
-|------|-----------------------|--------------|
-| `hooks/format-on-save.sh` | `PostToolUse` (`Edit`, `Write`) | Auto-formats code generated by Copilot using prettier/black/gofmt |
-| `hooks/lint-before-commit.sh`| `PreToolUse` (`Bash` `git commit`) | Prevents Copilot from committing code with lint errors |
-| `hooks/test-before-push.sh` | `PreToolUse` (`Bash` `git push`) | Prevents Copilot from pushing if tests fail |
+| File | Copilot hook event | What it does |
+|------|--------------------|--------------|
+| `hooks/scripts/format-on-save.sh` | `postToolUse` (`edit\|create`) | Auto-formats edited files using prettier/black/gofmt/rustfmt/google-java-format |
+| `hooks/scripts/lint-before-commit.sh` | `preToolUse` (`bash\|powershell`, `git commit`) | Denies the commit when linting staged files fails |
+| `hooks/scripts/test-before-push.sh` | `preToolUse` (`bash\|powershell`, `git push`) | Denies the push when tests fail |
+| `hooks/scripts/session-context.sh` | `sessionStart` | Injects the current branch and uncommitted file count as context |
+| `hooks/scripts/_common.sh` | — | Shared stdin-JSON parsing and `deny` helper (sourced by the others) |
 
-> **Note on Automated Configuration**: When installing `hooks` to a specific project via `./install.sh /path/to/project` (or `install.ps1`), the installer will automatically configure your project's `.vscode/settings.json` to wire up Copilot's `github.copilot.advanced.hooks` settings.
+A timed-out hook fails open, and a crashing `preToolUse` command hook denies the tool call, so keep scripts defensive. The test hook has a 300 second timeout; the others are short.
 
 ## Customizing Instructions
 
@@ -215,47 +245,29 @@ To customize for your project:
 2. Edit `.github/copilot-instructions.md` in your project
 3. Add project-specific context, naming conventions, or constraints
 
-### Combining Instructions
-
-You can merge multiple instruction files:
-
-```bash
-# Unix
-cat instructions/base.md instructions/web-frontend.md > combined.md
-
-# PowerShell
-Get-Content instructions/base.md, instructions/web-frontend.md | Set-Content combined.md
-```
-
-## VS Code Settings (Optional)
-
-For user-level instructions that apply to all projects, add to your VS Code `settings.json`:
-
-```json
-{
-  "github.copilot.chat.codeGeneration.instructions": [
-    { "file": "~/.github-copilot/instructions/base.md" }
-  ]
-}
-```
-
 ## Adding New Customizations
 
 Drop files into the appropriate folder:
 
-- **Instructions** — `.md` files in `instructions/`
-- **Prompts** — `.md` files in `prompts/`
-- **Rules** — `.md` files in `rules/`
+- **Instructions** — `.md` files in `instructions/` (add `description` and optionally `applyTo` frontmatter)
+- **Prompts** — `.md` files in `prompts/` (add `description` frontmatter)
+- **Rules** — `.md` files in `rules/` (add `applyTo` frontmatter for the files they cover)
 - **Agents** — `.md` files in `agents/building-blocks/` or `agents/orchestrators/`
 - **Skills** — Directories in `skills/` containing a `SKILL.md`
-- **Hooks** — Shell scripts in `hooks/`
+- **Hooks** — Scripts in `hooks/scripts/`, registered in `hooks/quality-gates.json`
 - **Templates** — `.md` files in `templates/`
+
+After changing `skills/` or `agents/`, run `./scripts/build-plugin.sh` to refresh the plugin.
 
 ## File Format
 
-Instructions use Markdown. Keep them concise — Copilot has context limits.
+Instructions use Markdown. Keep them concise — Copilot has context limits. Path-specific files start with optional frontmatter:
 
 ```markdown
+---
+description: "Use when editing API handlers."
+applyTo: "**/api/**,**/routes/**"
+---
 # Project Guidelines
 
 ## Code Style
@@ -269,7 +281,7 @@ Instructions use Markdown. Keep them concise — Copilot has context limits.
 
 ## Uninstall
 
-The installer only copies files — it never deletes. To remove, manually delete `.github/copilot-instructions.md` from your project.
+The installer only copies files — it never deletes. To remove, manually delete the installed files from your project's `.github/` directory (`copilot-instructions.md`, `instructions/`, `prompts/`, `agents/`, `skills/`, `hooks/`) or from `~/.copilot/`. To remove the plugin: `copilot plugin uninstall github-copilot-helper`.
 
 ## Contributing
 

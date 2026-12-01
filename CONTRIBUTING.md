@@ -6,13 +6,13 @@
 Add `.md` files to `instructions/`. These are templates for repository-level Copilot instructions.
 
 - `base.md` is installed as the main `.github/copilot-instructions.md`
-- Other files are installed as supplementary templates
+- Other files are installed as `.github/instructions/<name>.instructions.md`; add `description` and, when file-specific, `applyTo` frontmatter
 
 ### Prompts
-Add `.md` files to `prompts/`. These are reusable prompts for common tasks.
+Add `.md` files to `prompts/` with a `description` frontmatter field. They are installed as `.github/prompts/<name>.prompt.md`.
 
 ### Rules
-Add `.md` files to `rules/`. These are language or framework-specific guidelines.
+Add `.md` files to `rules/` with an `applyTo` frontmatter glob. These are language or framework-specific guidelines.
 
 ### Agents
 Add `.md` files to `agents/` with YAML frontmatter:
@@ -22,12 +22,15 @@ Add `.md` files to `agents/` with YAML frontmatter:
 name: agent-name
 description: What this agent does
 tools:
-  - codebase
-  - terminalLastCommand
+  - read
+  - search
 ---
 ```
 
-See [VS Code custom agents docs](https://code.visualstudio.com/docs/copilot/customization/custom-agents) for available tools.
+Use the current tool aliases (`read`, `search`, `edit`, `execute`, `agent`, `web`, `todo`). See the [custom agents reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration) for all fields.
+
+### Skills and Hooks
+Skills live in `skills/<name>/SKILL.md`. Hooks are scripts in `hooks/scripts/` registered in `hooks/quality-gates.json`. After changing skills or agents, run `./scripts/build-plugin.sh` and commit the regenerated `plugins/` directory.
 
 ### Templates
 Add `.md` files to `templates/`. These are starter templates for users to customize.

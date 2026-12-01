@@ -1,12 +1,7 @@
 ---
 description: "Use when editing github-copilot-helper customization assets (instructions, prompts, rules, agents, skills, hooks, templates). Enforces folder taxonomy, naming conventions, and concise markdown style."
 name: "Repo Customization Conventions"
-applyTo:
-  - "instructions/**/*.md"
-  - "rules/**/*.md"
-  - "agents/**/*.md"
-  - "skills/**/SKILL.md"
-  - "README.md"
+applyTo: "instructions/**/*.md,rules/**/*.md,agents/**/*.md,skills/**/SKILL.md,README.md"
 ---
 # Repository Customization Conventions
 
