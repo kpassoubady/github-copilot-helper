@@ -194,6 +194,7 @@ Agent Skills provide Copilot with multi-step workflows.
 | `skills/increase-coverage/SKILL.md` | Analyzes coverage and generates targeted test files |
 | `skills/perf-audit/SKILL.md` | Performs a parallel repository-wide performance audit |
 | `skills/security-audit/SKILL.md` | Systematically checks for OWASP vulnerabilities |
+| `skills/skill-validator/SKILL.md` | Audits skills for frontmatter, self-containment, conventions, prose, and plugin sync |
 
 ### Hooks
 
